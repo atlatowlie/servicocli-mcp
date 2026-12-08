@@ -11,6 +11,8 @@ const fields = {
   job_id: text, expense_id: text, payment_id: text, description: text, amount: { type: 'number' },
   vendor: text, supplier_id: text, contractor_id: text, invoice_number: text, invoice_date: date, expense_date: date, payment_status: { enum: ['unpaid', 'pending'] },
   payment_method: text, payment_date: date, reference_number: text, notes: text,
+  reason: { type: 'string', minLength: 1, maxLength: 1000, description: 'Why the expense is voided. Kept on the expense.' },
+  reverse_payments: { type: 'boolean', description: 'Also reverse every payment still recorded on the expense. Bookkeeping only; no money moves.' },
   idempotency_key: IDEMPOTENCY_KEY_SCHEMA,
 };
 
@@ -52,7 +54,7 @@ export const tools = [
     },
   },
   {
-    name: 'upload_expense_attachment', description: 'Attach an original PDF or image to an expense (up to 10 MiB).',
+    name: 'upload_expense_attachment', description: 'Attach an original PDF or image to an expense (up to 10 MiB). Needs the Project Management module.',
     scope: 'expenses:write', explicitScope: true,
     inputSchema: schema(['expense_id','filename','content_base64','derived_from_file_id'], ['expense_id','filename','content_base64']),
     handler({ expense_id, filename, content_base64, derived_from_file_id }) {
@@ -78,12 +80,25 @@ export const tools = [
   },
   {
     name: 'create_job_expense',
-    description: 'Create a job expense.',
+    description: 'Create a job expense. Needs the Project Management module.',
     scope: 'expenses:write',
     explicitScope: true,
     inputSchema: schema(["job_id","description","amount","vendor","supplier_id","contractor_id","invoice_number","invoice_date","expense_date","payment_status","idempotency_key"], ["job_id","description","amount","idempotency_key"]),
     handler({ job_id, idempotency_key, ...body }) {
       return apiRequest({ method: 'POST', path: '/jobs/' + encodeURIComponent(job_id) + '/expenses', body, headers: { 'Idempotency-Key': idempotency_key } });
+    },
+  },
+  {
+    name: 'void_job_expense',
+    description: 'Void a job expense: it leaves the job costs and keeps its record and payment history. Cannot be undone. ' +
+      'Needs the Project Management module. If payments are still recorded it answers has_payments and changes nothing: ' +
+      'refund them first with refund_expense_payment, or, if the user wants them reversed too, call again with ' +
+      'reverse_payments: true and a new idempotency_key.',
+    scope: 'expenses:write',
+    explicitScope: true,
+    inputSchema: schema(['job_id','expense_id','reason','reverse_payments','idempotency_key'], ['job_id','expense_id','reason','idempotency_key']),
+    handler({ job_id, expense_id, idempotency_key, ...body }) {
+      return apiRequest({ method: 'POST', path: '/jobs/' + encodeURIComponent(job_id) + '/expenses/' + encodeURIComponent(expense_id) + '/void', body, headers: { 'Idempotency-Key': idempotency_key } });
     },
   },
   {
@@ -98,7 +113,7 @@ export const tools = [
   },
   {
     name: 'record_expense_payment',
-    description: 'Record a payment already made on a job expense.',
+    description: 'Record a payment already made on a job expense. Needs the Project Management module.',
     scope: 'expenses:write',
     explicitScope: true,
     inputSchema: schema(["expense_id","amount","payment_method","payment_date","reference_number","notes","idempotency_key"], ["expense_id","amount","payment_method","idempotency_key"]),
@@ -108,7 +123,7 @@ export const tools = [
   },
   {
     name: 'refund_expense_payment',
-    description: 'Record a refund against an existing expense payment.',
+    description: 'Record a refund against an existing expense payment. Needs the Project Management module.',
     scope: 'expenses:write',
     explicitScope: true,
     inputSchema: schema(["expense_id","payment_id","amount","payment_method","payment_date","notes","idempotency_key"], ["expense_id","payment_id","amount","idempotency_key"]),
