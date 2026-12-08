@@ -95,13 +95,14 @@ Restart Cursor.
 | `list_contractor_directory` | List contractor IDs, names and maintained aliases. | `expenses:read` and contractor visibility |
 | `list_expense_attachments` | List filenames, IDs and original fingerprints. | `expenses:read` |
 | `download_expense_attachment` | Read a receipt as base64, up to 10 MiB. | `expenses:read` |
-| `upload_expense_attachment` | Attach a PDF or image from base64, up to 10 MiB. | `expenses:write` |
+| `upload_expense_attachment` | Attach a PDF or image from base64, up to 10 MiB. | `expenses:write` and the Project Management module |
 | `list_expense_references` | Page through a stable expense snapshot; filter by invoice number, issuer ID or job ID. | `expenses:read` |
 | `list_job_expenses` | List job expenses. | `expenses:read` |
-| `create_job_expense` | Create a job expense. | `expenses:write` |
+| `create_job_expense` | Create a job expense. | `expenses:write` and the Project Management module |
+| `void_job_expense` | Void a job expense, with a reason; can also reverse its recorded payments. Cannot be undone. | `expenses:write` and the Project Management module |
 | `list_expense_payments` | List recorded payments on a job expense. | `expenses:read` |
-| `record_expense_payment` | Record a payment already made on a job expense. | `expenses:write` |
-| `refund_expense_payment` | Record a refund against an existing expense payment. | `expenses:write` |
+| `record_expense_payment` | Record a payment already made on a job expense. | `expenses:write` and the Project Management module |
+| `refund_expense_payment` | Record a refund against an existing expense payment. | `expenses:write` and the Project Management module |
 | `list_suppliers` | List active suppliers and order contacts. | `suppliers:read` |
 | `create_supplier` | Create a supplier. | `suppliers:write` |
 | `replace_supplier` | Replace supplier details. | `suppliers:write` |

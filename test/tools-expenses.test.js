@@ -42,6 +42,17 @@ test('list_job_expenses: GET /jobs/:id/expenses', async () => {
   assert.equal(recorded.url, '/api/v1/jobs/j%201/expenses');
 });
 
+test('void_job_expense: POST /jobs/:id/expenses/:expenseId/void, with a required reason', async () => {
+  const tool = byName('void_job_expense');
+  assert.deepEqual(tool.inputSchema.required, ['job_id', 'expense_id', 'reason', 'idempotency_key']);
+  const { recorded } = await callTool(tool,
+    { job_id: 'j 1', expense_id: 'e1', reason: 'Entered twice', reverse_payments: true, idempotency_key: 'expense-void-test-001' });
+  assert.equal(recorded.method, 'POST');
+  assert.equal(recorded.url, '/api/v1/jobs/j%201/expenses/e1/void');
+  assert.equal(recorded.headers['idempotency-key'], 'expense-void-test-001');
+  assert.deepEqual(recorded.body, { reason: 'Entered twice', reverse_payments: true });
+});
+
 test('list_expense_payments: GET /expenses/:id/payments', async () => {
   const { recorded } = await callTool(byName('list_expense_payments'), { expense_id: 'e1' });
   assert.equal(recorded.method, 'GET');
