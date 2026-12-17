@@ -2,14 +2,15 @@ name: Publish to npm
 
 # One-click release from any browser: GitHub → Actions → "Publish to npm" →
 # Run workflow. Publishes the version already in package.json on main.
-# Needs the repository secret NPM_TOKEN (an npm "Granular access token" with
-# read and write on @servicocrm/servicocli-mcp).
+# npm Trusted Publishing: no token. npmjs.com trusts this repository's
+# publish.yml (package Settings → Trusted Publisher → GitHub Actions), and the
+# run proves who it is with GitHub's OIDC id-token. Needs npm 11.5.1 or later.
 on:
   workflow_dispatch:
 
 permissions:
   contents: read
-  id-token: write # npm provenance: links the package to this build
+  id-token: write # Trusted Publishing login, and provenance for the package
 
 concurrency:
   group: npm-publish
@@ -28,6 +29,10 @@ jobs:
           node-version: '22.x'
           cache: npm
           registry-url: 'https://registry.npmjs.org'
+
+      # Trusted Publishing needs npm 11.5.1+; Node 22 ships npm 10.
+      - name: Update npm
+        run: npm install -g npm@11
 
       - name: Install (locked)
         run: npm ci
@@ -50,6 +55,4 @@ jobs:
           echo "Publishing $NAME@$VERSION"
 
       - name: Publish
-        run: npm publish --provenance
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: npm publish
