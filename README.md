@@ -145,7 +145,7 @@ Restart Cursor.
 | `get_meeting` | Fetch one meeting. | `meetings:read` |
 | `create_job_meeting` | Book a meeting on a job. | `meetings:write` |
 | `get_availability` | Free slots for one rep on one day. | `meetings:read` |
-| `list_users` | List active staff (id, name, email, phone, role). | `users:read` |
+| `list_users` | List active staff (id, name, email, phone, role). Phone is empty without permission to see contact phones. | `users:read` |
 | `list_catalogue_products` | Search the selections catalogue of supplier products. | `catalogue:read` |
 | `list_approvals` | List Servi's pending approvals (pending only). | `approvals:read` |
 | `approve_approval` | Approve a pending approval. Needs a person to confirm. | `approvals:write` |
