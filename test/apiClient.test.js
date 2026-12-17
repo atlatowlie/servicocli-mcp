@@ -13,7 +13,7 @@ import http from 'node:http';
 import { FormData } from 'undici';
 
 import {
-  apiRequest, getApiKey, getApiBase, getTimeoutMs, ApiClientError, __internal, KEY_HELP, AGENT_ACCESS_OFF,
+  apiRequest, getApiKey, getApiBase, getTimeoutMs, ApiClientError, __internal, KEY_HELP, AGENT_ACCESS_OFF, withApiEnv,
 } from '../src/apiClient.js';
 
 const VALID_KEY = 'sk_test_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_abcd';
@@ -627,4 +627,11 @@ test('retry: GET network error is retried, POST without key is not', async () =>
 test('KEY_REGEX matches the expected key shape', () => {
   assert.ok(__internal.KEY_REGEX.test(VALID_KEY));
   assert.ok(!__internal.KEY_REGEX.test('sk_prod_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_abcd'));
+});
+
+test('withApiEnv: a hosted request uses its own key and base, not the process settings', async () => {
+  const other = 'sk_test_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb_abcd';
+  const seen = await withApiEnv({ SERVICO_API_KEY: other, SERVICO_API_BASE: 'http://127.0.0.1:9/api/v1' },
+    async () => { await Promise.resolve(); return [getApiKey(), getApiBase()]; });
+  assert.deepEqual(seen, [other, 'http://127.0.0.1:9/api/v1']);
 });

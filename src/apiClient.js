@@ -25,6 +25,7 @@
  */
 
 import { fetch, Agent, FormData } from 'undici';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -65,12 +66,24 @@ function readPackageVersion() {
 }
 const VERSION = readPackageVersion();
 
+// Hosted connector (Servico serves this same server at
+// https://app.servicocrm.com/mcp): each request carries its own person's key,
+// so the settings come from the request, not the process. withApiEnv runs fn
+// with those settings; everything else falls back to process.env.
+const envStore = new AsyncLocalStorage();
+export function withApiEnv(env, fn) {
+  return envStore.run(env, fn);
+}
+function currentEnv() {
+  return envStore.getStore() || process.env;
+}
+
 /**
  * Read + validate the API key from process.env. Throws an MCP-shaped
  * error if missing or malformed; the caller surfaces this to the LLM
  * (and ultimately the user) so they can fix it.
  */
-export function getApiKey(env = process.env) {
+export function getApiKey(env = currentEnv()) {
   const key = env.SERVICO_API_KEY;
   if (!key) {
     throw new ApiClientError({
@@ -91,7 +104,7 @@ export function getApiKey(env = process.env) {
   return key;
 }
 
-export function getApiBase(env = process.env) {
+export function getApiBase(env = currentEnv()) {
   const base = env.SERVICO_API_BASE || DEFAULT_BASE;
   // Reject non-https except for explicit local-dev http://localhost or
   // 127.0.0.1. Keeps a typo'd base from leaking the bearer token over
@@ -115,7 +128,7 @@ export function getApiBase(env = process.env) {
   return base.replace(/\/+$/, '');
 }
 
-export function getTimeoutMs(env = process.env) {
+export function getTimeoutMs(env = currentEnv()) {
   const raw = env.SERVICO_TIMEOUT_MS;
   if (raw === undefined || raw === '') return DEFAULT_TIMEOUT_MS;
   const n = Number(raw);
@@ -124,7 +137,7 @@ export function getTimeoutMs(env = process.env) {
 }
 
 /** SERVICO_MAX_RETRIES: retries after the first attempt (0 disables). */
-export function getMaxRetries(env = process.env) {
+export function getMaxRetries(env = currentEnv()) {
   const raw = env.SERVICO_MAX_RETRIES;
   if (raw === undefined || raw === '') return DEFAULT_MAX_RETRIES;
   const n = Number(raw);
@@ -133,7 +146,7 @@ export function getMaxRetries(env = process.env) {
 }
 
 /** SERVICO_RETRY_BUDGET_MS: total time all retries of one call may take (0 disables). */
-export function getRetryBudgetMs(env = process.env) {
+export function getRetryBudgetMs(env = currentEnv()) {
   const raw = env.SERVICO_RETRY_BUDGET_MS;
   if (raw === undefined || raw === '') return DEFAULT_RETRY_BUDGET_MS;
   const n = Number(raw);
@@ -242,7 +255,7 @@ export async function apiRequest({
   body,
   headers,
   binary = false,
-  env = process.env,
+  env = currentEnv(),
   sleep = defaultSleep,   // injectable so tests do not wait
   random = Math.random,   // injectable jitter source
 }) {
