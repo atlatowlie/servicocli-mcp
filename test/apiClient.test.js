@@ -13,7 +13,7 @@ import http from 'node:http';
 import { FormData } from 'undici';
 
 import {
-  apiRequest, getApiKey, getApiBase, getTimeoutMs, ApiClientError, __internal,
+  apiRequest, getApiKey, getApiBase, getTimeoutMs, ApiClientError, __internal, KEY_HELP,
 } from '../src/apiClient.js';
 
 const VALID_KEY = 'sk_test_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_abcd';
@@ -54,7 +54,7 @@ function withServer(handler, fn) {
 test('getApiKey: throws when missing', () => {
   assert.throws(() => getApiKey({}), (e) => {
     return e instanceof ApiClientError && e.code === 'config_error'
-      && /required/i.test(e.message);
+      && /No Servico key is set/.test(e.message) && e.message.includes(KEY_HELP);
   });
 });
 
@@ -240,7 +240,7 @@ test('apiRequest: 401 with string error body maps to invalid_api_key', async () 
     await assert.rejects(
       () => apiRequest({ method: 'GET', path: '/me', env }),
       (err) => err.code === 'invalid_api_key' && err.status === 401
-        && err.message === 'Invalid or expired API key'
+        && err.message === `Invalid or expired API key ${KEY_HELP}`
     );
   });
 });

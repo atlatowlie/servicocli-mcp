@@ -37,6 +37,14 @@ const MAX_WAIT_MS = 20_000; // longest single wait (Retry-After or back-off)
 const BACKOFF_BASE_MS = 500;
 const KEY_REGEX = /^sk_(live|test)_[A-Za-z0-9_-]{32}_[a-f0-9]{4}$/;
 
+// Where a person gets a key (owner 2026-12-16): every key acts as its person
+// and is made under Settings → AI → My agent. Every "no key / bad key" answer
+// ends with this, so the agent can tell the person exactly what to do.
+export const KEY_HELP =
+  'Open Servico → Settings → AI → My agent ' +
+  '(https://app.servicocrm.com/settings/ai/my-agent), press Create key, ' +
+  'and paste the key into this connection (SERVICO_API_KEY).';
+
 // Resolve package version once at import. Used in User-Agent so the API
 // side can correlate client versions to support tickets / bug reports.
 function readPackageVersion() {
@@ -61,8 +69,7 @@ export function getApiKey(env = process.env) {
     throw new ApiClientError({
       code: 'config_error',
       message:
-        'SERVICO_API_KEY env var required. Get one from Settings → API Keys ' +
-        'in your Servico tenant.',
+        `No Servico key is set. ${KEY_HELP}`,
     });
   }
   if (!KEY_REGEX.test(key)) {
@@ -70,7 +77,8 @@ export function getApiKey(env = process.env) {
       code: 'config_error',
       message:
         'SERVICO_API_KEY appears malformed. Expected format: ' +
-        'sk_(live|test)_<32 chars>_<4 hex>. Check for stray whitespace or quotes.',
+        'sk_(live|test)_<32 chars>_<4 hex>. Check for stray whitespace or quotes. ' +
+        KEY_HELP,
     });
   }
   return key;
@@ -420,6 +428,8 @@ async function attemptOnce({ method, path, url, body, headers, binary, apiKey, t
     // 5xx maps to UPSTREAM_ERROR; 4xx keeps the API's stable code so
     // the LLM can branch on e.g. 'insufficient_scope' or 'rate_limited'.
     const code = res.status >= 500 ? 'UPSTREAM_ERROR' : apiCode;
+    // A refused key (revoked, expired, wrong) — tell the person where to get a new one.
+    if (res.status === 401) apiMsg += ` ${KEY_HELP}`;
     throw new ApiClientError({
       code,
       status: res.status,

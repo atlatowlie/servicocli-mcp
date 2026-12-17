@@ -36,7 +36,7 @@ import {
   CallToolRequestSchema,
 } from '@modelcontextprotocol/sdk/types.js';
 
-import { ApiClientError } from './apiClient.js';
+import { ApiClientError, KEY_HELP } from './apiClient.js';
 import { tools as customerTools } from './tools/customers.js';
 import { tools as productTools } from './tools/products.js';
 import { tools as quoteTools } from './tools/quotes.js';
@@ -53,6 +53,7 @@ import { tools as meetingTools } from './tools/meetings.js';
 import { tools as userTools } from './tools/users.js';
 import { tools as catalogueTools } from './tools/catalogue.js';
 import { tools as approvalTools } from './tools/approvals.js';
+import { tools as agentTools } from './tools/agent.js';
 
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -78,7 +79,7 @@ export function buildRegistry() {
     customerTools, productTools, quoteTools,
     invoiceTools, jobTools, formTools, contextTools, supplierTools, expenseTools,
     scheduleTools, taskTools, timeBlockTools, meetingTools, userTools, catalogueTools,
-    approvalTools,
+    approvalTools, agentTools,
   ];
   const registry = new Map();
   for (const group of groups) {
@@ -151,6 +152,19 @@ export function makeToolContext(server) {
 
 const CONTEXT_CACHE_MS = 60_000;
 
+// What every host tells its model about this server (owner 2026-12-16).
+// The README "How it works" section says the same in prose.
+export const SERVER_INSTRUCTIONS = [
+  'How to work with Servico:',
+  '1. You act as one Servico user, with exactly their permissions. A refusal means they lack the permission: tell them, and do not retry around it.',
+  '2. Before texting or emailing clients, show the user the list and the message and get a yes. Bulk sends count toward a daily limit that only someone who can create API keys can raise.',
+  '3. Use send_at for drips: it holds a message up to 14 days, and it can be cancelled (cancel_scheduled_message).',
+  '4. Confidential form answers come back null, by design.',
+  '5. When the user needs to do something on the web, use where_in_servico, and the web_url on records, to give a direct link.',
+  '6. When you cannot do what is asked because Servico lacks the feature, call report_gap with no client details.',
+  `7. With no key or a bad key: ${KEY_HELP}`,
+].join('\n');
+
 export function createServer({ registry } = {}) {
   const reg = registry || buildRegistry();
   const server = new Server(
@@ -162,6 +176,7 @@ export function createServer({ registry } = {}) {
       capabilities: {
         tools: {},
       },
+      instructions: SERVER_INSTRUCTIONS,
     }
   );
 
@@ -261,12 +276,10 @@ export async function main() {
   // first tool call. The actual key check happens lazily in apiRequest
   // (so tests can run without setting one), but at server boot we
   // require it.
+  // No key: still start, so every tool can answer the person with where to
+  // get one (KEY_HELP) instead of the host showing a dead server.
   if (!process.env.SERVICO_API_KEY) {
-    process.stderr.write(
-      '[servicocli-mcp] SERVICO_API_KEY env var is required. ' +
-      'Get one from Settings → API Keys in your Servico tenant.\n'
-    );
-    process.exit(2);
+    process.stderr.write(`[servicocli-mcp] SERVICO_API_KEY is not set. ${KEY_HELP}\n`);
   }
   const server = createServer();
   const transport = new StdioServerTransport();
