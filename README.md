@@ -18,6 +18,20 @@ The server gives the agent these instructions on connect:
 
 ---
 
+## Easiest: the hosted connector (no install)
+
+Servico runs this same server at **https://app.servicocrm.com/mcp**. In Claude,
+ChatGPT, Muse, Gemini or any MCP agent that supports remote servers, add that
+link as a custom connector, sign in to Servico and press Allow. No key to copy:
+the sign-in gives the agent a key for you ("Everything I can" or "Only look"),
+which you can disconnect under Settings → AI → My agent.
+
+Use the install below only for tools that can't sign in.
+
+When embedding the server, `withApiEnv({ SERVICO_API_KEY, SERVICO_API_BASE }, fn)`
+runs `fn` with that request's own settings, and `createServer({ instructions })`
+replaces the default instructions.
+
 ## Install
 
 Requires **Node.js 22.19 or newer** (the pinned HTTP client, undici 8, needs it).

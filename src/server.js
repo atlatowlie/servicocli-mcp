@@ -37,6 +37,7 @@ import {
 } from '@modelcontextprotocol/sdk/types.js';
 
 import { ApiClientError, KEY_HELP } from './apiClient.js';
+export { withApiEnv } from './apiClient.js';
 import { tools as customerTools } from './tools/customers.js';
 import { tools as productTools } from './tools/products.js';
 import { tools as quoteTools } from './tools/quotes.js';
@@ -165,7 +166,7 @@ export const SERVER_INSTRUCTIONS = [
   `7. With no key or a bad key: ${KEY_HELP}`,
 ].join('\n');
 
-export function createServer({ registry } = {}) {
+export function createServer({ registry, instructions } = {}) {
   const reg = registry || buildRegistry();
   const server = new Server(
     {
@@ -176,7 +177,7 @@ export function createServer({ registry } = {}) {
       capabilities: {
         tools: {},
       },
-      instructions: SERVER_INSTRUCTIONS,
+      instructions: instructions || SERVER_INSTRUCTIONS,
     }
   );
 
