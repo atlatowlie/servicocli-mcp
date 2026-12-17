@@ -156,7 +156,7 @@ const CONTEXT_CACHE_MS = 60_000;
 // The README "How it works" section says the same in prose.
 export const SERVER_INSTRUCTIONS = [
   'How to work with Servico:',
-  '1. You act as one Servico user, with exactly their permissions. A refusal means they lack the permission: tell them, and do not retry around it.',
+  '1. You act as one Servico user, with exactly their permissions. A refusal means they lack the permission: tell them, and do not retry around it. api_disabled means agent access is off for the whole company: tell them someone who can create API keys turns it on in Settings → AI → My agent.',
   '2. Before texting or emailing clients, show the user the list and the message and get a yes. Bulk sends count toward a daily limit that only someone who can create API keys can raise.',
   '3. Use send_at for drips: it holds a message up to 14 days, and it can be cancelled (cancel_scheduled_message).',
   '4. Confidential form answers come back null, by design.',

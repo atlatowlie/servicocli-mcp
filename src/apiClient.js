@@ -45,6 +45,13 @@ export const KEY_HELP =
   '(https://app.servicocrm.com/settings/ai/my-agent), press Create key, ' +
   'and paste the key into this connection (SERVICO_API_KEY).';
 
+// The company has agent access switched off (403 api_disabled, owner
+// 2026-12-16). Not a key problem: a new key won't help, only the switch.
+export const AGENT_ACCESS_OFF =
+  'Agent access is off for this company. Someone who can create API keys ' +
+  'turns it on in Settings → AI → My agent ' +
+  '(https://app.servicocrm.com/settings/ai/my-agent).';
+
 // Resolve package version once at import. Used in User-Agent so the API
 // side can correlate client versions to support tickets / bug reports.
 function readPackageVersion() {
@@ -430,6 +437,9 @@ async function attemptOnce({ method, path, url, body, headers, binary, apiKey, t
     const code = res.status >= 500 ? 'UPSTREAM_ERROR' : apiCode;
     // A refused key (revoked, expired, wrong) — tell the person where to get a new one.
     if (res.status === 401) apiMsg += ` ${KEY_HELP}`;
+    // Agent access switched off for the company — always the plain answer,
+    // whatever shape the body came in.
+    if (res.status === 403 && apiCode === 'api_disabled') apiMsg = AGENT_ACCESS_OFF;
     throw new ApiClientError({
       code,
       status: res.status,

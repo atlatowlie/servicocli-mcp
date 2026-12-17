@@ -8,7 +8,7 @@ It runs on your machine as a subprocess of the agent. Your Servico API key never
 
 The server gives the agent these instructions on connect:
 
-1. It acts as one Servico user, with exactly that person's permissions. A refusal means the person lacks the permission; the agent says so and does not retry around it.
+1. It acts as one Servico user, with exactly that person's permissions. A refusal means the person lacks the permission; the agent says so and does not retry around it. `api_disabled` means agent access is off for the whole company: someone who can create API keys turns it on in **Settings → AI → My agent**.
 2. Before texting or emailing clients, it shows you the list and the message and waits for your yes. Bulk sends count toward a daily limit that only someone who can create API keys can raise.
 3. For drips it uses `send_at`: a message can be held up to 14 days and cancelled before it goes out.
 4. Confidential form answers come back empty (`null`), by design.

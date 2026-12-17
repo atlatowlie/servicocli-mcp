@@ -142,7 +142,7 @@ test('the server sends its instructions on initialize', async () => {
   });
   assert.equal(init.instructions, SERVER_INSTRUCTIONS);
   for (const re of [/exactly their permissions/, /get a yes/, /daily limit/, /send_at/, /14 days/,
-    /Confidential form answers come back null/, /where_in_servico/, /web_url/, /report_gap with no client details/,
+    /Confidential form answers come back null/, /where_in_servico/, /web_url/, /report_gap with no client details/, /api_disabled/,
     /Settings → AI → My agent/]) {
     assert.match(init.instructions, re);
   }
