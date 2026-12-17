@@ -13,7 +13,7 @@ import http from 'node:http';
 import { FormData } from 'undici';
 
 import {
-  apiRequest, getApiKey, getApiBase, getTimeoutMs, ApiClientError, __internal,
+  apiRequest, getApiKey, getApiBase, getTimeoutMs, ApiClientError, __internal, KEY_HELP, AGENT_ACCESS_OFF,
 } from '../src/apiClient.js';
 
 const VALID_KEY = 'sk_test_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_abcd';
@@ -54,7 +54,7 @@ function withServer(handler, fn) {
 test('getApiKey: throws when missing', () => {
   assert.throws(() => getApiKey({}), (e) => {
     return e instanceof ApiClientError && e.code === 'config_error'
-      && /required/i.test(e.message);
+      && /No Servico key is set/.test(e.message) && e.message.includes(KEY_HELP);
   });
 });
 
@@ -240,9 +240,36 @@ test('apiRequest: 401 with string error body maps to invalid_api_key', async () 
     await assert.rejects(
       () => apiRequest({ method: 'GET', path: '/me', env }),
       (err) => err.code === 'invalid_api_key' && err.status === 401
-        && err.message === 'Invalid or expired API key'
+        && err.message === `Invalid or expired API key ${KEY_HELP}`
     );
   });
+});
+
+test('apiRequest: 403 api_disabled passes on that agent access is off, not a generic error', async () => {
+  const bodies = [
+    { error: { code: 'api_disabled', message: 'Agent access is off for this company. Someone who can create API keys turns it on in Settings → AI → My agent.' } },
+    { error: { code: 'api_disabled' } }, // no message: still the plain answer
+  ];
+  for (const body of bodies) {
+    let hits = 0;
+    await withServer((req, res) => {
+      hits += 1;
+      res.statusCode = 403;
+      res.setHeader('content-type', 'application/json');
+      res.end(JSON.stringify(body));
+    }, async (base) => {
+      const env = { SERVICO_API_KEY: VALID_KEY, SERVICO_API_BASE: base };
+      await assert.rejects(
+        () => apiRequest({ method: 'GET', path: '/me', env }),
+        (err) => err instanceof ApiClientError && err.code === 'api_disabled' && err.status === 403
+          && err.message === AGENT_ACCESS_OFF
+          && err.toAgentMessage().startsWith(`[api_disabled] ${AGENT_ACCESS_OFF}`)
+      );
+    });
+    assert.equal(hits, 1); // not retried
+  }
+  assert.match(AGENT_ACCESS_OFF, /Agent access is off for this company/);
+  assert.match(AGENT_ACCESS_OFF, /Settings → AI → My agent/);
 });
 
 test('apiRequest: string error on 400 and 418 derives codes from status', async () => {

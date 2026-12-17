@@ -26,7 +26,7 @@ test('buildRegistry: gathers all tools from every module', () => {
     assert.ok(reg.has(name), `missing tool: ${name}`);
   }
   // Total tool count — keep this in sync with README's tool table.
-  assert.equal(reg.size, 65, 'expected 65 tools registered');
+  assert.equal(reg.size, 72, 'expected 72 tools registered');
 });
 
 test('buildRegistry: every tool has the required shape', () => {
@@ -37,7 +37,7 @@ test('buildRegistry: every tool has the required shape', () => {
     assert.equal(typeof tool.handler, 'function');
     assert.ok(tool.inputSchema && tool.inputSchema.type === 'object',
       `${name}: missing/invalid inputSchema`);
-    assert.ok(tool.scope || (name === 'get_api_context' && tool.scope === null), `${name}: every tool must declare its scope`);
+    assert.ok(tool.scope || (['get_api_context', 'where_in_servico', 'report_gap'].includes(name) && tool.scope === null), `${name}: every tool must declare its scope`);
   }
 });
 
@@ -59,7 +59,8 @@ for (const resource of ['jobs', 'suppliers']) {
 
 test('tool discovery follows the reference grants returned by Servico', () => {
   const keys = visibleTools(buildRegistry(), { reference_only: true, scopes: ['jobs:references:read'] });
-  assert.deepEqual(keys.map(tool => tool.name), ['get_api_context', 'list_jobs_references']);
+  // where_in_servico and report_gap need no scope: every key sees them.
+  assert.deepEqual(keys.map(tool => tool.name), ['get_api_context', 'list_jobs_references', 'where_in_servico', 'report_gap']);
   const legacy = visibleTools(buildRegistry(), { scopes: ['read'] });
   assert.ok(legacy.some(tool => tool.name === 'list_jobs'));
   assert.ok(!legacy.some(tool => tool.reference));
@@ -129,5 +130,20 @@ test('tools/list falls back to get_api_context when /me fails, and caches a succ
     assert.equal(calls, 3); // success cached
   } finally {
     process.stderr.write = origWrite;
+  }
+});
+
+test('the server sends its instructions on initialize', async () => {
+  const { createServer, SERVER_INSTRUCTIONS } = await import('../src/server.js');
+  const server = createServer();
+  const init = await server._requestHandlers.get('initialize')({
+    method: 'initialize',
+    params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 't', version: '0' } },
+  });
+  assert.equal(init.instructions, SERVER_INSTRUCTIONS);
+  for (const re of [/exactly their permissions/, /get a yes/, /daily limit/, /send_at/, /14 days/,
+    /Confidential form answers come back null/, /where_in_servico/, /web_url/, /report_gap with no client details/, /api_disabled/,
+    /Settings → AI → My agent/]) {
+    assert.match(init.instructions, re);
   }
 });

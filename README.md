@@ -4,6 +4,18 @@ A local **MCP server** that exposes the [Servico CRM](https://app.servicocrm.com
 
 It runs on your machine as a subprocess of the agent. Your Servico API key never leaves your environment. Each user runs their own isolated instance — there is no shared server, no telemetry, and no opportunity for cross-tenant exposure.
 
+## How it works
+
+The server gives the agent these instructions on connect:
+
+1. It acts as one Servico user, with exactly that person's permissions. A refusal means the person lacks the permission; the agent says so and does not retry around it. `api_disabled` means agent access is off for the whole company: someone who can create API keys turns it on in **Settings → AI → My agent**.
+2. Before texting or emailing clients, it shows you the list and the message and waits for your yes. Bulk sends count toward a daily limit that only someone who can create API keys can raise.
+3. For drips it uses `send_at`: a message can be held up to 14 days and cancelled before it goes out.
+4. Confidential form answers come back empty (`null`), by design.
+5. For anything done on the web, it uses `where_in_servico` and each record's `web_url` to give you a direct link.
+6. When Servico lacks a feature you asked for, it calls `report_gap`, with no client details.
+7. With no key or a bad key, it sends you to **Settings → AI → My agent**.
+
 ---
 
 ## Install
@@ -16,16 +28,16 @@ You don't have to clone or build anything — `npx` runs the latest published ve
 npx -y @servicocrm/servicocli-mcp
 ```
 
-It will exit immediately if `SERVICO_API_KEY` is not set; the agent's spawn config supplies it (see below).
+Without `SERVICO_API_KEY` it still starts, and every tool answers with where to get a key; the agent's spawn config supplies it (see below).
 
 ## Getting an API key
 
-1. Sign in to your Servico tenant at `https://app.servicocrm.com`.
-2. Go to **Settings → API Keys**.
-3. Click **Create key**, give it a label (e.g. "claude-desktop"), and pick the scopes you want (e.g. `customers:read`, `quotes:read`).
+1. Sign in to Servico at `https://app.servicocrm.com`.
+2. Go to **Settings → AI → My agent** (`https://app.servicocrm.com/settings/ai/my-agent`).
+3. Press **Create key** and give it a label (e.g. "claude-desktop"). Every key acts as you: it can do what you can do in Servico, never more, and you can narrow it.
 4. Copy the key — it's shown only once. Format: `sk_live_<32 chars>_<4 hex>` (or `sk_test_…` in a sandbox tenant).
 
-To **revoke** a key, return to the same screen and click Revoke next to the row. Revocations take effect immediately.
+To **revoke** a key, return to **My agent** and click Revoke next to the row. Revocations take effect immediately.
 
 To **rotate**, create a new key, update your agent config, then revoke the old one.
 
@@ -133,7 +145,7 @@ Restart Cursor.
 | `get_meeting` | Fetch one meeting. | `meetings:read` |
 | `create_job_meeting` | Book a meeting on a job. | `meetings:write` |
 | `get_availability` | Free slots for one rep on one day. | `meetings:read` |
-| `list_users` | List active staff (id, name, email, phone, role). | `users:read` |
+| `list_users` | List active staff (id, name, email, phone, role). Phone is empty without permission to see contact phones. | `users:read` |
 | `list_catalogue_products` | Search the selections catalogue of supplier products. | `catalogue:read` |
 | `list_approvals` | List Servi's pending approvals (pending only). | `approvals:read` |
 | `approve_approval` | Approve a pending approval. Needs a person to confirm. | `approvals:write` |
@@ -142,6 +154,15 @@ Restart Cursor.
 | `get_form` | Form template + its field schema. | `forms:read` |
 | `list_form_responses` | Paginate responses for a template. | `forms:read` |
 | `submit_form` | Submit a new form response. | `forms:write` |
+| `get_form_response` | One form response with its answers (never a Confidential form's). | `forms:read` |
+| `send_client_message` | Text or email a client as you, now or later (Send later, ≤ 14 days). Counts toward the key's daily message limit. | `messages:write` |
+| `list_scheduled_messages` | A client's Send later messages. | `messages:write` |
+| `cancel_scheduled_message` | Cancel a Send later message. | `messages:write` |
+| `get_client_picture` | Everything about a client you may see in one call (money hidden as in the app). | `customers:read` |
+| `where_in_servico` | Where in the web app to do what these tools can't, with a link. | any key |
+| `report_gap` | Tell Servico what the agent could not do (one line, no client details). | any key |
+
+`list_form_responses` takes `include_answers: true` to add each response's answers. A form marked **Confidential** never gives its answers to any agent (`confidential: true`, `answers: null`). Records carry a `web_url` that opens them in Servico.
 
 **Approvals need a person.** `approve_approval` and `reject_approval` make Servico act for real (text a customer, email a supplier, mark a task done), so the AI cannot decide on its own. Before any API call the server asks you through your client's confirmation prompt (MCP elicitation) and waits for an explicit yes. If your client does not support confirmation prompts, or you answer no, decline or cancel, nothing is sent to Servico and the tool returns an error. In that case decide the approval in Servico itself. Tool descriptions say this too, so the model knows it cannot self-approve.
 
@@ -194,20 +215,23 @@ The client retries by itself, so an agent call does not fail on a short hiccup:
 
 ## Troubleshooting
 
-**`config_error: SERVICO_API_KEY env var required`**
-The agent didn't pass the key through. Re-check the `env` block in your MCP config and restart the agent.
+**`config_error: No Servico key is set`**
+The agent didn't pass the key through. Make one under **Settings → AI → My agent**, put it in the `env` block of your MCP config and restart the agent.
 
 **`config_error: SERVICO_API_KEY appears malformed`**
 The expected format is `sk_(live|test)_<32 chars>_<4 hex>`. Check for stray whitespace or copy-paste artifacts (curly quotes, line breaks).
 
 **`[invalid_api_key] Invalid or expired API key` (HTTP 401)**
-The key is well-formed but Servico doesn't recognize it. It may have been revoked, or you may be pointing at the wrong tenant. Generate a fresh key.
+The key is well-formed but Servico doesn't recognize it. It may have been revoked, or you may be pointing at the wrong tenant. Make a fresh one under **Settings → AI → My agent**.
 
 **`403 insufficient_scope`**
 The tool needs a scope your key wasn't created with. Either grant the scope on the existing key, or mint a new key with the broader scope set. See the table above.
 
 **`404 not_found`**
 The resource doesn't exist in your tenant, OR your tenant doesn't have the API enabled. A company admin can turn it on in **Settings → API keys**.
+
+**`429 daily_message_limit_reached`**
+The key has sent its texts and emails for today. The limit (100 by default, up to 500) is set per key by someone who can create API keys; it resets at midnight company time.
 
 **`429 rate_limited`**
 You exceeded the per-tenant API rate limit. Slow down or wait — the API sends a `Retry-After` header (also on 425 responses), which the error message surfaces as "retry after N s".

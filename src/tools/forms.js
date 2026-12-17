@@ -5,7 +5,8 @@
  * embeds a lead-capture form on their website and pushes submissions
  * into Servico via submit_form. The MCP shape mirrors the API:
  *   - list_forms / get_form — read templates and their field schemas
- *   - list_form_responses — paginate prior submissions
+ *   - list_form_responses — paginate prior submissions (optionally with answers)
+ *   - get_form_response   — one response with its answers
  *   - submit_form — write a new response (Idempotency-Key auto-generated)
  *
  * Scopes:
@@ -77,13 +78,46 @@ export const tools = [
         form_id: { type: 'string', minLength: 1, description: 'Form template UUID.' },
         cursor: { type: 'string' },
         limit: { type: 'integer', minimum: 1, maximum: 100, default: 25 },
+        include_answers: {
+          type: 'boolean',
+          description:
+            'Also return each response\'s answers. A Confidential form ' +
+            'always comes back with confidential: true and answers: null.',
+        },
       },
     },
     async handler(args) {
       return apiRequest({
         method: 'GET',
         path: `/forms/${encodeURIComponent(args.form_id)}/responses`,
-        query: { cursor: args?.cursor, limit: args?.limit },
+        query: {
+          cursor: args?.cursor,
+          limit: args?.limit,
+          include: args?.include_answers ? 'answers' : undefined,
+        },
+      });
+    },
+  },
+
+  {
+    name: 'get_form_response',
+    description:
+      'Read one form response with its answers (only responses your person ' +
+      'can open in Servico). A Confidential form never gives its answers to ' +
+      'an agent: confidential: true, answers: null. web_url opens it in Servico.',
+    scope: 'forms:read',
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['id'],
+      properties: {
+        id: { type: 'string', minLength: 1, description: 'Form response id.' },
+      },
+    },
+    async handler(args) {
+      return apiRequest({
+        method: 'GET',
+        path: `/form-responses/${encodeURIComponent(args.id)}`,
       });
     },
   },
