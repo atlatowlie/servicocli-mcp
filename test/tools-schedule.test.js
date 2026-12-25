@@ -48,6 +48,9 @@ const CASES = [
   ['get_meeting', { id: 'm1' }, 'GET', '/meetings/m1', {}, null, false],
   ['create_job_meeting', { job_id: 'j1', type: 'first_visit', scheduled_at: '2026-11-20T15:00:00Z', rep_ids: ['u2'], idempotency_key: KEY },
     'POST', '/jobs/j1/meetings', {}, { type: 'first_visit', scheduled_at: '2026-11-20T15:00:00Z', rep_ids: ['u2'] }, KEY],
+  ['move_meeting', { id: 'm 1', scheduled_at: '2026-11-21T15:00:00Z', rep_id: 'u2', idempotency_key: KEY },
+    'PATCH', '/meetings/m%201', {}, { scheduled_at: '2026-11-21T15:00:00Z', rep_id: 'u2' }, KEY],
+  ['cancel_meeting', { id: 'm1', idempotency_key: KEY }, 'PATCH', '/meetings/m1', {}, { outcome: 'cancelled' }, KEY],
   ['get_availability', { user_id: 'u1', date: '2026-11-20', duration_min: 45 }, 'GET', '/availability',
     { user_id: 'u1', date: '2026-11-20', duration_min: '45' }, null, false],
   ['list_users', {}, 'GET', '/users', {}, null, false],
@@ -76,6 +79,8 @@ test('writes generate an Idempotency-Key when none is given; the key never goes 
     ['create_time_block', { user_id: 'u', title: 't', start_at: 'a', end_at: 'b' }],
     ['update_time_block', { id: 'b', title: 't' }],
     ['create_job_meeting', { job_id: 'j', type: 'follow_up', scheduled_at: 'a' }],
+    ['move_meeting', { id: 'm', scheduled_at: 'a' }],
+    ['cancel_meeting', { id: 'm' }],
   ]) {
     const { recorded } = await callTool(byName(name), args);
     assert.match(recorded.headers['idempotency-key'], /^[A-Za-z0-9_-]{16,64}$/, name);
