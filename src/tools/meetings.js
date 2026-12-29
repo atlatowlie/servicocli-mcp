@@ -2,8 +2,8 @@
  * tools/meetings.js — meetings and rep availability.
  *
  * Scopes: meetings:read, meetings:write. Meetings created here always
- * start as "scheduled". They can be moved and cancelled; any other outcome
- * is recorded in Servico by a person.
+ * start as "scheduled". They can be moved; outcomes, cancelled included,
+ * are recorded in Servico by a person.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -99,20 +99,6 @@ export const tools = [
     },
     handler({ id, idempotency_key = randomUUID(), ...body }) {
       return apiRequest({ method: 'PATCH', path: `/meetings/${encodeURIComponent(id)}`, body,
-        headers: { 'Idempotency-Key': idempotency_key } });
-    },
-  },
-
-  {
-    name: 'cancel_meeting',
-    description: 'Cancel a meeting. It stays on the job as cancelled, as in the app.',
-    scope: 'meetings:write',
-    inputSchema: {
-      type: 'object', additionalProperties: false, required: ['id'],
-      properties: { id: { type: 'string', minLength: 1 }, idempotency_key: IDEMPOTENCY_KEY_SCHEMA },
-    },
-    handler({ id, idempotency_key = randomUUID() }) {
-      return apiRequest({ method: 'PATCH', path: `/meetings/${encodeURIComponent(id)}`, body: { outcome: 'cancelled' },
         headers: { 'Idempotency-Key': idempotency_key } });
     },
   },

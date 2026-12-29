@@ -26,7 +26,7 @@ test('buildRegistry: gathers all tools from every module', () => {
     assert.ok(reg.has(name), `missing tool: ${name}`);
   }
   // Total tool count — keep this in sync with README's tool table.
-  assert.equal(reg.size, 74, 'expected 74 tools registered');
+  assert.equal(reg.size, 73, 'expected 73 tools registered');
 });
 
 test('buildRegistry: every tool has the required shape', () => {
