@@ -2,7 +2,8 @@
  * tools/meetings.js — meetings and rep availability.
  *
  * Scopes: meetings:read, meetings:write. Meetings created here always
- * start as "scheduled"; outcomes are recorded in Servico by a person.
+ * start as "scheduled". They can be moved; outcomes, cancelled included,
+ * are recorded in Servico by a person.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -75,6 +76,29 @@ export const tools = [
     },
     handler({ job_id, idempotency_key = randomUUID(), ...body }) {
       return apiRequest({ method: 'POST', path: `/jobs/${encodeURIComponent(job_id)}/meetings`, body,
+        headers: { 'Idempotency-Key': idempotency_key } });
+    },
+  },
+
+  {
+    name: 'move_meeting',
+    description:
+      'Move a meeting to another time, length or main rep; only what you send changes, and reminders ' +
+      'follow the new time. Refused (409 schedule_conflict) if a rep on it is already booked. Check ' +
+      'get_availability first.',
+    scope: 'meetings:write',
+    inputSchema: {
+      type: 'object', additionalProperties: false, required: ['id'], minProperties: 2,
+      properties: {
+        id: { type: 'string', minLength: 1 },
+        scheduled_at: { type: 'string', description: 'ISO-8601 start.' },
+        duration_min: { type: 'integer', minimum: 1, maximum: 480 },
+        rep_id: { type: 'string', minLength: 1, description: 'New main rep (user id). The other reps stay.' },
+        idempotency_key: IDEMPOTENCY_KEY_SCHEMA,
+      },
+    },
+    handler({ id, idempotency_key = randomUUID(), ...body }) {
+      return apiRequest({ method: 'PATCH', path: `/meetings/${encodeURIComponent(id)}`, body,
         headers: { 'Idempotency-Key': idempotency_key } });
     },
   },

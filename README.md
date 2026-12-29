@@ -158,6 +158,7 @@ Restart Cursor.
 | `list_meetings` | Paginate meetings; filter by job and date window. | `meetings:read` |
 | `get_meeting` | Fetch one meeting. | `meetings:read` |
 | `create_job_meeting` | Book a meeting on a job. | `meetings:write` |
+| `move_meeting` | Move a meeting to another time, length or rep. | `meetings:write` |
 | `get_availability` | Free slots for one rep on one day. | `meetings:read` |
 | `list_users` | List active staff (id, name, email, phone, role). Phone is empty without permission to see contact phones. | `users:read` |
 | `list_catalogue_products` | Search the selections catalogue of supplier products. | `catalogue:read` |
